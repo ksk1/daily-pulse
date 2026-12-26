@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Daily Pulse</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Daily Pulse" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: linear-gradient(160deg, #e8dff5 0%, #fce1e4 50%, #daeaf6 100%);
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding-bottom: 90px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .clay-card {
+      background: rgba(255, 255, 255, 0.86);
+      border-radius: 24px;
+      box-shadow:
+        8px 8px 18px rgba(163, 150, 190, 0.28),
+        -6px -6px 14px rgba(255, 255, 255, 0.9),
+        inset 2px 2px 4px rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+    }
+    .clay-pill {
+      box-shadow:
+        4px 4px 10px rgba(150, 140, 180, 0.25),
+        -3px -3px 8px rgba(255, 255, 255, 0.9);
+    }
+    .clay-btn:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body class="p-4 text-slate-800">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-4 mt-2">
+    <div>
+      <p class="text-xs font-semibold text-purple-600 uppercase tracking-wider" id="todayDate"></p>
+      <h1 class="text-2xl font-extrabold text-slate-800">Daily Pulse</h1>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="exportData()" class="clay-pill clay-btn bg-white/90 text-xs font-bold text-purple-700 px-3 py-2 rounded-2xl">
+        JSON
+      </button>
+      <button onclick="clearAllData()" class="clay-pill clay-btn bg-white/90 text-xs font-bold text-rose-600 px-3 py-2 rounded-2xl">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Stat Cards (Starts at 0 / empty) -->
+  <div class="grid grid-cols-2 gap-3 mb-4">
+    <div class="clay-card p-4 bg-purple-50/90" onclick="quickAdd('steps', 500)">
+      <div class="text-xs font-bold text-purple-600 mb-1">🚶 Steps (+500)</div>
+      <div class="text-2xl font-black text-slate-800" id="val-steps">0</div>
+      <div class="text-[11px] text-slate-500 mt-1">Manual / Shortcut sync</div>
+    </div>
+
+    <div class="clay-card p-4 bg-rose-50/90" onclick="promptValue('heartRate', 'Heart Rate (BPM) உள்ளிடவும்:')">
+      <div class="text-xs font-bold text-rose-500 mb-1">❤️ Heart Rate</div>
+      <div class="text-2xl font-black text-slate-800"><span id="val-hr">0</span> <span class="text-sm font-semibold">bpm</span></div>
+      <div class="text-[11px] text-slate-500 mt-1">Tap to log BPM</div>
+    </div>
+
+    <div class="clay-card p-4 bg-amber-50/90" onclick="quickAdd('standMins', 30)">
+      <div class="text-xs font-bold text-amber-600 mb-1">🧍 Stand (+30m)</div>
+      <div class="text-2xl font-black text-slate-800" id="val-stand">0h 0m</div>
+      <div class="text-[11px] text-slate-500 mt-1">Tap to add 30m</div>
+    </div>
+
+    <div class="clay-card p-4 bg-sky-50/90" onclick="promptValue('weight', 'இன்றைய எடை (kg):')">
+      <div class="text-xs font-bold text-sky-600 mb-1">⚖️ Weight</div>
+      <div class="text-2xl font-black text-slate-800"><span id="val-weight">0</span> <span class="text-sm font-semibold">kg</span></div>
+      <div class="text-[11px] text-slate-500 mt-1">Tap to log kg</div>
+    </div>
+  </div>
+
+  <!-- Live Fasting Timer -->
+  <div class="clay-card p-4 mb-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-sm font-extrabold text-slate-700">⏱️ Fasting Timer</span>
+      <select id="fast-goal" onchange="saveState()" class="text-xs font-bold bg-purple-100 text-purple-700 rounded-xl px-2 py-1 outline-none">
+        <option value="16">16h Goal</option>
+        <option value="18">18h Goal</option>
+        <option value="20">20h Goal</option>
+      </select>
+    </div>
+    <div class="text-center my-2">
+      <div class="text-3xl font-black tracking-tight text-purple-700 font-mono" id="fast-display">00:00:00</div>
+      <div class="w-full bg-slate-200 rounded-full h-2.5 mt-2 overflow-hidden">
+        <div id="fast-bar" class="bg-gradient-to-r from-purple-400 to-pink-400 h-2.5 rounded-full transition-all" style="width: 0%"></div>
+      </div>
+    </div>
+    <div class="flex gap-2 mt-3">
+      <button onclick="toggleFast()" id="fast-btn" class="clay-btn flex-1 bg-purple-600 text-white text-sm font-bold py-2.5 rounded-2xl shadow">Start Fast</button>
+      <button onclick="resetFast()" class="clay-btn bg-slate-200 text-slate-700 text-sm font-bold px-4 py-2.5 rounded-2xl">Reset</button>
+    </div>
+  </div>
+
+  <!-- Habit Tracker -->
+  <div class="clay-card p-4 mb-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-sm font-extrabold text-slate-700">✨ Habit Tracker</span>
+      <button onclick="addHabit()" class="text-xs font-bold text-purple-600 bg-purple-100 px-2.5 py-1 rounded-xl">+ Add</button>
+    </div>
+    <div id="habit-list" class="space-y-3"></div>
+  </div>
+
+  <!-- Today Tasks -->
+  <div class="clay-card p-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-sm font-extrabold text-slate-700">📝 Today's Tasks</span>
+    </div>
+    <div class="flex gap-2 mb-3">
+      <input id="task-input" type="text" placeholder="புது டாஸ்க் சேர்க்க..." class="flex-1 bg-slate-100 rounded-2xl px-3 py-2 text-sm outline-none" />
+      <button onclick="addTask()" class="clay-btn bg-slate-800 text-white text-sm font-bold px-4 rounded-2xl">Add</button>
+    </div>
+    <div id="task-list" class="space-y-2"></div>
+  </div>
+
+  <p class="text-center text-[11px] text-slate-500 mt-6">
+    Local-only storage (localStorage). iPhone Health / Watch auto-sync இல்லை.
+  </p>
+
+  <script>
+    const STORAGE_KEY = 'daily_pulse_v1';
+    const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+    document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', {
+      weekday: 'short', month: 'short', day: 'numeric'
+    });
+
+    const emptyState = () => ({
+      steps: 0,
+      heartRate: 0,
+      standMins: 0,
+      weight: 0,
+      fastStart: null,
+      fastGoal: 16,
+      habits: [],
+      tasks: []
+    });
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || emptyState();
+
+    function saveState() {
+      const goalEl = document.getElementById('fast-goal');
+      if (goalEl) state.fastGoal = Number(goalEl.value);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function clearAllData() {
+      if (!confirm('எல்லா டேட்டாவையும் 0 / காலியாக்கவா?')) return;
+      state = emptyState();
+      saveState();
+    }
+
+    function quickAdd(key, amount) {
+      state[key] = (Number(state[key]) || 0) + amount;
+      saveState();
+    }
+
+    function promptValue(key, msg) {
+      const val = prompt(msg, state[key] || '');
+      if (val !== null && val.trim() !== '' && !isNaN(val)) {
+        state[key] = Number(val);
+        saveState();
+      }
+    }
+
+    function toggleFast() {
+      state.fastStart = state.fastStart ? null : Date.now();
+      saveState();
+    }
+
+    function resetFast() {
+      state.fastStart = null;
+      saveState();
+    }
+
+    function updateTimer() {
+      const display = document.getElementById('fast-display');
+      const bar = document.getElementById('fast-bar');
+      const btn = document.getElementById('fast-btn');
+      if (!state.fastStart) {
+        display.textContent = '00:00:00';
+        bar.style.width = '0%';
+        btn.textContent = 'Start Fast';
+        btn.className = 'clay-btn flex-1 bg-purple-600 text-white text-sm font-bold py-2.5 rounded-2xl shadow';
+        return;
+      }
+      const elapsedSec = Math.floor((Date.now() - state.fastStart) / 1000);
+      const h = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+      const s = String(elapsedSec % 60).padStart(2, '0');
+      display.textContent = `${h}:${m}:${s}`;
+      const goalSec = state.fastGoal * 3600;
+      const pct = Math.min(100, (elapsedSec / goalSec) * 100);
+      bar.style.width = pct + '%';
+      btn.textContent = 'Stop Fast';
+      btn.className = 'clay-btn flex-1 bg-rose-500 text-white text-sm font-bold py-2.5 rounded-2xl shadow';
+    }
+
+    function toggleHabitDay(hId, dIdx) {
+      const h = state.habits.find(x => x.id === hId);
+      if (h) {
+        h.days[dIdx] = !h.days[dIdx];
+        saveState();
+      }
+    }
+
+    function addHabit() {
+      const name = prompt('புது Habit பெயர்:');
+      if (name && name.trim()) {
+        state.habits.push({ id: Date.now(), name: name.trim(), days: [false,false,false,false,false,false,false] });
+        saveState();
+      }
+    }
+
+    function addTask() {
+      const inp = document.getElementById('task-input');
+      if (!inp.value.trim()) return;
+      state.tasks.unshift({ id: Date.now(), text: inp.value.trim(), done: false });
+      inp.value = '';
+      saveState();
+    }
+
+    function toggleTask(id) {
+      const t = state.tasks.find(x => x.id === id);
+      if (t) {
+        t.done = !t.done;
+        saveState();
+      }
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(x => x.id !== id);
+      saveState();
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'daily-pulse-backup.json';
+      a.click();
+    }
+
+    function render() {
+      document.getElementById('val-steps').textContent = (state.steps || 0).toLocaleString();
+      document.getElementById('val-hr').textContent = state.heartRate || 0;
+      const sh = Math.floor((state.standMins || 0) / 60);
+      const sm = (state.standMins || 0) % 60;
+      document.getElementById('val-stand').textContent = `${sh}h ${sm}m`;
+      document.getElementById('val-weight').textContent = state.weight || 0;
+      document.getElementById('fast-goal').value = state.fastGoal || 16;
+
+      const hList = document.getElementById('habit-list');
+      hList.innerHTML = state.habits.length ? state.habits.map(h => `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-700 truncate pr-2">${h.name}</span>
+          <div class="flex gap-1.5">
+            ${h.days.map((done, i) => `
+              <button onclick="toggleHabitDay(${h.id}, ${i})"
+                class="w-6 h-6 rounded-full text-[10px] font-bold transition ${done ? 'bg-purple-500 text-white shadow' : 'bg-slate-200 text-slate-500'}">
+                ${DAYS[i]}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('') : '<p class="text-xs text-slate-400">இன்னும் Habit சேர்க்கல. "+ Add" தொடவும்.</p>';
+
+      const tList = document.getElementById('task-list');
+      tList.innerHTML = state.tasks.length ? state.tasks.map(t => `
+        <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl">
+          <button onclick="toggleTask(${t.id})" class="flex items-center gap-2 text-left flex-1">
+            <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center text-xs ${t.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300'}">${t.done ? '✓' : ''}</span>
+            <span class="text-sm font-semibold ${t.done ? 'line-through text-slate-400' : 'text-slate-700'}">${t.text}</span>
+          </button>
+          <button onclick="deleteTask(${t.id})" class="text-xs text-rose-400 font-bold px-2">✕</button>
+        </div>
+      `).join('') : '<p class="text-xs text-slate-400">இன்றைய Tasks எதுவும் இல்லை.</p>';
+
+      updateTimer();
+    }
+
+    setInterval(updateTimer, 1000);
+    render();
+  </script>
+</body>
+</html>
